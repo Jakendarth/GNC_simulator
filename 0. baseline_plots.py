@@ -122,7 +122,7 @@ def plot_run_metrics(run_id, title_suffix="", show_plot=False):
         plt.close(fig)
 
 def main():
-    # Alle runs uit het verslag (voeg desgewenst meer run-IDs toe)
+    # All runs for report
     runs_to_plot = [
         (0, "Baseline"),
         (3, r"GPS Noise $\sigma = 10.0$ m"),

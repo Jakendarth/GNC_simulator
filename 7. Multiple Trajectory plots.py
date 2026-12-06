@@ -29,34 +29,75 @@ def draw_environment(ax):
     ax.add_patch(patches.Rectangle((5200, -4000), 800, 1625, facecolor=land_color, edgecolor='black', zorder=1))
     ax.add_patch(patches.Rectangle((5200, -1625), 800, 1625, facecolor=land_color, edgecolor='black', zorder=1))
 
-def calculate_vector_field(X, Y, dist_type, dist_val, dist_angle):
-    """Berekent het (U, V) pijlenveld voor zee (x < 3000) en binnenwater (x >= 3000)."""
-    U = np.zeros_like(X, dtype=float)
-    V = np.zeros_like(Y, dtype=float)
+    # Subtiele overgangslijn bij de kanaalingang (X = 3000 m)
+    ax.plot([3000, 3000], [-2375, -1625], color='gray', linestyle=':', linewidth=1.2, alpha=0.8, zorder=2)
+
+def draw_disturbance_indicator(ax, dist_type, dist_vals, dist_angle):
+    """Tekent een tweedelige richting- en schaalindicator (Open Water vs. Binnenwater) in de linkerbovenhoek."""
     dt_lower = dist_type.lower()
+    if dt_lower not in ['wind', 'current', 'wave']:
+        return
 
-    for i in range(X.shape[0]):
-        for j in range(X.shape[1]):
-            x_val = X[i, j]
-            y_val = Y[i, j]
+    color_map = {
+        'wind': '#4A4A4A',
+        'current': '#008B8B',
+        'wave': '#1E5AA8'
+    }
+    arrow_color = color_map.get(dt_lower, 'black')
 
-            if dt_lower == 'wind':
-                factor = 1.0 if x_val < 3000 else 0.4
-                U[i, j] = (dist_val * factor) * np.cos(np.radians(dist_angle))
-                V[i, j] = (dist_val * factor) * np.sin(np.radians(dist_angle))
+    # Breder kader in de lege linkerbovenhoek voor vergelijking links/rechts
+    inset = ax.inset_axes([0.02, 0.75, 0.30, 0.22])
+    inset.set_xlim(-2.4, 2.4)
+    inset.set_ylim(-1.35, 1.50)
+    inset.set_aspect('equal')
+    inset.set_facecolor('white')
+    inset.patch.set_alpha(0.95)
 
-            elif dt_lower == 'current':
-                if x_val < 3000:
-                    U[i, j] = dist_val * np.cos(np.radians(dist_angle))
-                    V[i, j] = dist_val * np.sin(np.radians(dist_angle))
-                else:
-                    w = 750.0
-                    y_local = y_val - (-2000.0)
-                    if abs(y_local) < (w / 2):
-                        u_profiel = dist_val * (1.0 - (2.0 * y_local / w)**2)
-                        U[i, j] = -u_profiel
-                        V[i, j] = 0.0
-    return U, V
+    inset.set_xticks([])
+    inset.set_yticks([])
+    for spine in inset.spines.values():
+        spine.set_edgecolor('black')
+        spine.set_linewidth(0.8)
+
+    # Scheidingslijn tussen Open Water (links) en Binnenwater (rechts)
+    inset.axvline(0, ymin=0.05, ymax=0.75, color='#CCCCCC', linestyle='--', linewidth=0.9)
+
+    # Hoofdtitel met bereik
+    range_str = f" ({dist_vals[0]} – {dist_vals[-1]})" if len(dist_vals) >= 2 else ""
+    inset.text(0, 1.24, f"{dist_type.capitalize()}{range_str}",
+               ha='center', va='center', fontsize=9, fontweight='bold', color='black')
+
+    def _draw_arrow(cx, cy, length, angle_deg):
+        rad = np.radians(angle_deg)
+        dx = length * np.cos(rad)
+        dy = length * np.sin(rad)
+        inset.annotate(
+            '',
+            xy=(cx + dx / 2.0, cy + dy / 2.0),
+            xytext=(cx - dx / 2.0, cy - dy / 2.0),
+            arrowprops=dict(arrowstyle='->,head_width=0.32,head_length=0.40',
+                            color=arrow_color, lw=2.0)
+        )
+
+    base_len = 1.05
+
+    # --- Linkerhelft: Open Water (X < 3000 m) ---
+    inset.text(-1.2, 0.78, "X < 3000 m", ha='center', va='center', fontsize=8, fontweight='bold', color='#333333')
+    _draw_arrow(-1.2, -0.10, base_len, dist_angle)
+    inset.text(-1.2, -1.05, f"1.0× ({dist_angle}°)", ha='center', va='center', fontsize=8, color='#333333')
+
+    # --- Rechterhelft: Binnenwater (X >= 3000 m) ---
+    inset.text(1.2, 0.78, "X ≥ 3000 m", ha='center', va='center', fontsize=8, fontweight='bold', color='#333333')
+
+    if dt_lower == 'wind':
+        _draw_arrow(1.2, -0.10, base_len * 0.4, dist_angle)
+        inset.text(1.2, -1.05, f"0.4× ({dist_angle}°)", ha='center', va='center', fontsize=8, color='#333333')
+    elif dt_lower == 'current':
+        _draw_arrow(1.2, -0.10, base_len, 180)
+        inset.text(1.2, -1.05, "180° (Parabolic)", ha='center', va='center', fontsize=8, color='#333333')
+    elif dt_lower == 'wave':
+        inset.text(1.2, -0.10, "0.0 m", ha='center', va='center', fontsize=9, fontweight='bold', color=arrow_color)
+        inset.text(1.2, -1.05, "Sheltered", ha='center', va='center', fontsize=8, color='#333333')
 
 def plot_sensitivity_group(run_ids, dist_type='none', dist_vals=[], dist_angle=0, title_prefix="Trajectory"):
     target_names = ['Other2', 'Other4']
@@ -65,21 +106,8 @@ def plot_sensitivity_group(run_ids, dist_type='none', dist_vals=[], dist_angle=0
     fig, ax = plt.subplots(figsize=(12, 8))
     draw_environment(ax)
 
-    # Omgevingsvectoren (Wind of Stroming)
-    if dist_type.lower() in ['wind', 'current'] and len(dist_vals) > 0:
-        max_val_str = dist_vals[-1].split(' ')[0].replace('m/s', '')
-        try:
-            max_val = float(max_val_str)
-            x_grid = np.linspace(200, 5800, 25)
-            y_grid = np.linspace(-2350, -1650, 7)
-            X, Y = np.meshgrid(x_grid, y_grid)
-            U, V = calculate_vector_field(X, Y, dist_type, max_val, dist_angle)
-
-            c = 'cyan' if dist_type.lower() == 'current' else 'gray'
-            label_str = f'{dist_type.capitalize()} (up to {dist_vals[-1]}, {dist_angle}°)'
-            ax.quiver(X, Y, U, V, color=c, alpha=0.6, scale=50, width=0.003, label=label_str)
-        except ValueError:
-            pass
+    # Compacte richting- en schaalindicator in de hoek i.p.v. overlappende pijlen
+    draw_disturbance_indicator(ax, dist_type, dist_vals, dist_angle)
 
     for i, run_id in enumerate(run_ids):
         output_dir = os.path.join('output', f'run_{run_id}')

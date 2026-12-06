@@ -46,7 +46,7 @@ BASE_CONFIG = {
     "Lookahead distance": 200
 }
 
-# Alle 16 runs uit Tabel 5.1 van het verslag
+# All 16 runs
 RUN_MATRIX = {
     0:  {"label": "Baseline (Clean Run)",        "overrides": {}},
 

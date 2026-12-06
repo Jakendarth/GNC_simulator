@@ -44,6 +44,11 @@ def main():
     plt.scatter(df_other2['x_true'].iloc[0], df_other2['y_true'].iloc[0], color='darkgreen', marker='o', s=60, zorder=5)
     plt.scatter(df_other4['x_true'].iloc[0], df_other4['y_true'].iloc[0], color='indigo', marker='o', s=60, zorder=5)
 
+    # Eindpunten markeren met een kruis
+    plt.scatter(df_own['x_true'].iloc[-1], df_own['y_true'].iloc[-1], color='black', marker='x', s=80, linewidths=2, zorder=5)
+    plt.scatter(df_other2['x_true'].iloc[-1], df_other2['y_true'].iloc[-1], color='darkgreen', marker='x', s=80, linewidths=2, zorder=5)
+    plt.scatter(df_other4['x_true'].iloc[-1], df_other4['y_true'].iloc[-1], color='indigo', marker='x', s=80, linewidths=2, zorder=5)
+
     # Opmaak in de stijl van het voorbeeld
     plt.xlabel('Position: East (m)')
     plt.ylabel('Position: North (m)')
